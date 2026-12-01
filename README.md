@@ -19,6 +19,10 @@ Personal skills shared across Codex, Claude Code, and other agents.
 | [proof-video](proof-video/SKILL.md) | Replay a real agent session as a short MP4 to show a fix, or the lack of one. | |
 | [t3-threads](t3-threads/SKILL.md) | Create, stop, re-model, resume, and message other T3 Code threads. | |
 | [ask](ask/SKILL.md) | Send products a phone-friendly multiple-choice link for open decisions, using the [ask](https://github.com/salalaslam/ask) CLI. | |
+| [ketchup](ketchup/SKILL.md) | Catch up on what changed since your last message, with every call still waiting on you. | Adapted from Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
+| [correct](correct/SKILL.md) | Turn mistakes agents keep repeating into checks that make them impossible. | Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
+| [create-verification-skill](create-verification-skill/SKILL.md) | Generate a project skill that drives the real app like a user and saves proof. | Adapted from Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
+| [sharpen](sharpen/SKILL.md) | Make a task deeper, not bigger, then rewrite the prompt. | Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
 
 ## Install
 
