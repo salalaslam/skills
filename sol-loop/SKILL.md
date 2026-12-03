@@ -1,6 +1,6 @@
 ---
 name: sol-loop
-description: Use when the user says "sol loop", or when another skill (such as full-stop) asks for a sol loop. Not for a one-off review; that's interrogate.
+description: Use when the user says "sol loop", or when another skill (such as full-stop) asks for a sol loop.
 ---
 
 # Sol loop
