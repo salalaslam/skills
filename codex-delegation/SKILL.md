@@ -1,86 +1,86 @@
 ---
 name: codex-delegation
-description: Delegate bounded tasks to Codex or run Codex from scripts and applications. Covers interface choice, CLI execution, output capture, and session resume.
+description: Hand a bounded task to Codex or run Codex from a script, CI job, or application. Use when asked to use a specific Codex model, choose a delegation interface, or capture or resume a programmatic Codex run.
 ---
 
-# Codex delegation and programmatic use
+# Delegate work to Codex
 
-Give each delegated task a clear outcome, relevant context, and a file scope. Inspect its changes and run relevant checks before accepting the result. Give concurrent editing runs separate worktrees or non-overlapping file scopes.
+Give the child a self-contained brief with the outcome, relevant context, file scope, and checks to run. Review its diff and verify the result. Give concurrent editors separate worktrees or disjoint file scopes.
 
-## Choose an interface
+## Choose how to run it
 
-- Use native subagent tools for independent work within the current task when available and permitted by the session instructions.
-- Use `codex exec` for shell scripts, CI jobs, or a separate CLI process.
-- Use the official Codex SDK for application integration. The packages are `@openai/codex-sdk` for TypeScript and `openai-codex` for Python. Check the [SDK documentation](https://developers.openai.com/codex/sdk/) for the chosen language's API.
-- Use `codex mcp-server` when the caller needs Codex exposed through MCP.
+- In T3 Code, follow the thread's orchestration rules. Use a permitted native subagent for same-provider work when it can inherit the required settings. Use `delegate_task` for background work, a different provider, explicit settings, or a separate checkout. Check `orchestrator_capabilities` before the first call. Select the model and provider it returns and put effort in `target.options`. For the Codex provider, the option is `{"id":"reasoningEffort","value":"high"}`.
+- Put the full brief in `task` for every T3 delegate because it receives no parent history. Keep secrets out of the brief. Use `isolation: "worktree"` for a separate checkout. T3 starts it from the parent's commit, so uncommitted edits are absent. Keep the `taskId`, follow the tool's `next` instruction, and use `task_cancel` if you need to stop it.
+- In another host, use its native subagent when the session permits it and it can run the requested Codex model. For a standalone shell run or CI job, use [`codex exec`](https://learn.chatgpt.com/docs/non-interactive-mode).
+- For an application that starts or resumes local Codex threads, use the [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk), `@openai/codex-sdk` for TypeScript or `openai-codex` for Python. Keep the thread ID for resume. Published Python SDK builds use a pinned Codex runtime by default.
+- For a custom client that manages sign-in, conversation history, approvals, and streamed events, see the experimental [Codex app server](https://learn.chatgpt.com/docs/app-server). The old `codex mcp-server` command was removed. Existing callers must migrate to the app server's JSON-RPC protocol. [Migration notes](https://learn.chatgpt.com/docs/mcp-server).
 
-Default to `gpt-6.2-sol` with `high` reasoning: pass `-m gpt-6.2-sol -c model_reasoning_effort=high`. Use a different model or reasoning level only when the user or task instructions ask for one, and check the current catalog before selecting it.
+## Select the model
 
-## Verified CLI models
+Default to `gpt-6.2-sol` at `high` effort unless the user or task instructions ask for a different setting. For the CLI, pass `-m gpt-6.2-sol -c model_reasoning_effort=high`.
 
-Verified on 2026-10-30 against the visible models in `~/.codex/models_cache.json`, fetched that day by Codex CLI `0.165.0`; `gpt-6.1-terra` was also run once with Codex CLI `0.166.0`. This list reflects this installation's model catalog and goes out of date; check the current catalog before relying on it.
+If `gpt-6.2-sol` is unavailable, wait and retry. Then fall back to `gpt-6.1-sol`, then `gpt-5.6-sol`, using only models the current catalog still lists, and report the switch. Don't fall back to an astra model unless the user named it. If an explicit choice is unavailable or T3 cannot run the requested settings, report the blocker. If Codex still fails, ask before doing the requested work yourself or changing providers.
 
-| Model ID | Supported reasoning levels |
+### List models and reasoning levels
+
+For a T3 child, check the Codex provider in `orchestrator_capabilities`. Use its `search` argument to find a model beyond the short list. For an app-server client, use [`model/list`](https://learn.chatgpt.com/docs/app-server#models).
+
+For the CLI, use the same profile and provider configuration as the intended run. This command prints the picker-visible model IDs and their supported efforts.
+
+```sh
+codex debug models | jq -r '
+  .models[] | select(.visibility == "list") |
+  [.slug, ([.supported_reasoning_levels[].effort] | join(", "))] | @tsv
+'
+```
+
+Codex CLI 0.173.0 returned these entries on 2026-12-03. The list goes out of date; check the provider's catalog before selecting a model.
+
+| Model IDs | Reasoning levels |
 | --- | --- |
-| `gpt-6.2-sol` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-6-astra` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-6.1-terra` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-6-sol` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-6-luna` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `gpt-5.6-sol` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-5.6-terra` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
-| `gpt-5.6-luna` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
+| `gpt-6-luna`, `gpt-5.6-luna` | `low`, `medium`, `high`, `xhigh`, `max` |
 
 ## Run the CLI
 
-Check `codex --version` and the relevant subcommand's `--help` before using unfamiliar flags. Pass multiline prompts through stdin.
+Check `codex --version` and the subcommand's `--help` when using unfamiliar flags. Use `read-only` for analysis and `workspace-write` for edits. Add `--worktree` when the installed CLI supports it and the job needs its own managed Git checkout.
 
-For an editing task, set the repository and output paths, then run:
+Set `repo` to the checkout path and choose fresh output paths for each invocation. Pass the prompt inline or through stdin with a quoted heredoc.
 
 ```sh
 codex exec -C "$repo" --sandbox workspace-write --json \
   -m gpt-6.2-sol -c model_reasoning_effort=high \
-  -o "$final_file" - < "$prompt_file" > "$events_file" 2> "$stderr_file"
+  -o "$final_file" - > "$events_file" 2> "$stderr_file" <<'PROMPT'
+Update the requested module and run its existing checks. Report the diff and test results.
+PROMPT
 ```
 
-Use `--sandbox read-only` for analysis. Do not assume the configured default is read-only. Use `danger-full-access` only when the task requires it and the execution environment permits it. Add `--skip-git-repo-check` only when intentionally running outside a Git repository.
+With `--json`, stdout is JSONL. Read the `thread_id` from `thread.started`. Check the exit status and terminal turn event before consuming the final response from `-o`. Use `--output-schema` when another program needs structured output. Add `--ephemeral` for a one-off run whose history does not need to be saved.
 
-With `--json`, stdout contains JSONL events throughout the run. The `-o` file contains the final response. Without `--json`, stdout normally contains the final response and stderr carries progress. Check the process and captured output before treating a quiet run as stalled. Use `--output-schema` when another program needs a defined response shape.
+Retain the specific process or tool session handle until it exits. A returned background handle means the job can still be running. Use the caller's wait or cancel API. For a CLI process you backgrounded yourself, save `$!` immediately. Check the exit status and any partial changes before retrying.
 
-Retain the process or task handle until completion. Use the caller's supported timeout or cancellation API. A tool returning a running-session handle has not necessarily timed out or stopped the process. On cancellation, stop that specific run and inspect its exit status and partial output before retrying. Do not assume GNU `timeout` is installed on macOS.
+## Resume the same session
 
-## Continue a run
-
-Capture `thread_id` from the JSONL events and resume that session with a follow-up prompt:
+Use the saved ID with the original provider and checkout. Put `-C` and `--sandbox` before `resume` and choose the permissions the follow-up needs. A run started with `--ephemeral` has no saved session to resume. Avoid `resume --last` when runs may overlap; it can pick up another run's session.
 
 ```sh
-codex exec resume --json -m gpt-6.2-sol -c model_reasoning_effort=high \
-  -o "$final_file" "$thread_id" - \
-  < "$prompt_file" > "$events_file" 2> "$stderr_file"
+codex exec -C "$repo" --sandbox read-only resume --json \
+  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -o "$final_file" "$thread_id" - > "$events_file" 2> "$stderr_file" <<'PROMPT'
+Summarize the checks from the previous turn and identify any gaps.
+PROMPT
 ```
 
-`codex exec resume` rejects `--sandbox` and `-C` after `resume`. Put them before it: `codex exec -C "$repo" --sandbox read-only resume ...`. Resume also accepts `-c sandbox_mode=read-only`. Choose the sandbox mode the task needs.
+## Diagnose failures
 
-Avoid `resume --last` when runs may overlap. With an SDK, retain the thread ID and use its resume API.
-
-## Known failures
-
-These failures have come up in real delegated runs. Check the error against this list before retrying.
-
-| Error or symptom | Cause and fix |
+| Symptom | What to check |
 | --- | --- |
-| `unexpected argument '--search' found` | `--search` is a top-level flag. Put it before the subcommand: `codex --search exec ...`. |
-| `unexpected argument '--sandbox' found` from `codex exec resume` | Put `--sandbox` before `resume`, as shown in [Continue a run](#continue-a-run). |
-| `Not inside a trusted directory and --skip-git-repo-check was not specified.` | The directory isn't a Git repository, for example a folder under `/tmp`. Add `--skip-git-repo-check`. |
-| `level "minimal" not supported` | Check the model's supported reasoning levels in the current model catalog, then set `-c model_reasoning_effort=<supported-level>`. |
-| `The '<model>' model requires a newer version of Codex` | Update Codex, then check `codex --version`. |
-| Warning: `Model metadata for '<model>' not found` | Check the exact model ID against the current catalog for the configured provider. An update may not fix it. |
-| `usage limit`, `429 Too Many Requests`, `exceeded retry limit` | Read the underlying error. For an explicit usage-limit or exhausted-quota error, stop and tell the user. For a transient rate limit or connection failure, respect any retry delay and retry a bounded number of times with backoff. |
-| `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`, and every command inside the run fails | The Linux sandbox can't start on this host. Ask the user before using `--dangerously-bypass-approvals-and-sandbox`. |
-| `ERROR rmcp::transport::worker ... AuthRequired` in stderr | A configured MCP server requires authentication. Codex may continue without it. Check the exit status, events and final response, and authenticate the server if the task needs it. |
-| `pgrep -f` finds unexpected processes, or a broad `pkill -f` stops the wrong run | Full-command matching can select unrelated runs and, on some systems, wrapper shells. Retain the caller's process or task handle. For a CLI process you backgrounded yourself, save `$!` immediately and use that PID instead of a pattern. |
-| The calling tool returns a background-task handle instead of a result | The run may still be active. Retain the handle and use the caller's output or wait API. In Claude Code, start long runs with `run_in_background` and keep the returned task ID. |
+| `--full-auto` is unrecognized | Use `--sandbox workspace-write` to allow edits. |
+| `unexpected argument '--search'` | Put `--search` before `exec` when intentionally enabling live search. |
+| Git repository check fails | Verify `-C`. Add `--skip-git-repo-check` only when intentionally running outside Git. |
+| Unsupported effort, missing model metadata, or newer CLI required | Check the exact model ID and effort against the selected provider. Check the CLI version if the error names a version requirement. |
+| HTTP 429 or exhausted retries | Read the underlying error. Report exhausted quota. For a transient rate limit, respect any retry delay and retry with bounded backoff. |
+| `bwrap` fails with `Operation not permitted` | The host cannot start the Linux sandbox. Preserve the requested permissions and report the failure if they cannot be met. |
+| `AuthRequired` for a configured MCP server | Check whether the run completed and whether it needed that server before changing authentication. |
 
 If the calling shell is zsh, use `=` inside `[ ]`; `==` fails with `= not found`. Zsh does not split unquoted scalar variables into words by default, so store argument lists in arrays and expand them as `"${args[@]}"`.
-
-If Codex still fails after a fix, report the error and ask the user before doing the work without Codex or with a different model.
