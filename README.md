@@ -15,7 +15,7 @@ Personal skills shared across Codex, Claude Code, and other agents.
 | [grilling](grilling/SKILL.md) | Stress-test plans and decisions through questions. | [Matt Pocock](https://github.com/mattpocock/skills) |
 | [test-audit](test-audit/SKILL.md) | Evaluate test value, remove redundant coverage, and guide test authoring. | OpenClaw |
 | [proof-video](proof-video/SKILL.md) | Replay a real agent session as a short MP4 to show a fix, or the lack of one. | |
-| [t3-threads](t3-threads/SKILL.md) | Create, stop, re-model, resume, and message other T3 Code threads. | |
+| [t3-threads](t3-threads/SKILL.md) | Find, create, stop, re-model, resume, message and move T3 Code threads, including on linked machines, and get typed results back. | |
 | [ask](ask/SKILL.md) | Send products a phone-friendly multiple-choice link for open decisions, using the [ask](https://github.com/salalaslam/ask) CLI. | |
 | [ketchup](ketchup/SKILL.md) | Catch up on what changed since your last message, with every call still waiting on you. | Adapted from Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
 | [correct](correct/SKILL.md) | Turn mistakes agents keep repeating into checks that make them impossible. | Lauren Tan, [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
