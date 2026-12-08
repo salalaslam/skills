@@ -7,14 +7,14 @@ description: Find, read, create, stop, resume, configure, fork, move, organize, 
 
 Use T3's app-owned MCP tools. Names can appear as `mcp__t3_code__...` or `mcp__t3-code__...`; Codex also registers `t3-code-direct` for tools it keeps out of Code Mode, such as the blocking `t3_thread_wait`. Use the direct tool when it is there. Tools are often deferred: load them through the harness's tool search, and try a tool once before calling it absent.
 
-Checked on 2026-12-07 against upstream `main` at `3c34fac937ce7b12caf9429a1d9db1740c8718a1`, release `v0.1.14`, and running servers on 0.1.13 and 0.1.14. Servers lag upstream and machines can run different versions. The live tool schema is the source of truth for fields; `t3_environment_read` (with `environmentId` for another machine) returns `serverVersion`. Don't send a field the live schema lacks.
+Checked on 2026-12-08 against release `v0.1.15` (`4a68c84103da3859d8b363a009216590b1b795ed`) and running 0.1.15 servers. Servers lag upstream and machines can run different versions. The live tool schema is the source of truth for fields; `t3_environment_read` (with `environmentId` for another machine) returns `serverVersion`. Don't send a field the live schema lacks.
 
-Version notes: 0.1.12 added structured output (`outputSchema`, `t3_submit_output`, `untilOutput`). 0.1.14 added `t3_thread_handoff` (move a thread to another machine) and per-environment MCP server tools.
+Version notes: 0.1.12 added structured output (`outputSchema`, `t3_submit_output`, `untilOutput`). 0.1.14 added `t3_thread_handoff` (move a thread to another machine) and per-environment MCP server tools. 0.1.15 changed no tools; thread moves now work in repos with Git submodules.
 
 Sources for future updates:
 
 - [Outside agents](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md), [remote access and moving threads](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md), and [context handoffs](https://github.com/pingdotgg/t3code/blob/main/docs/user/portable-handoffs.md).
-- [Contracts](https://github.com/pingdotgg/t3code/blob/3c34fac937ce7b12caf9429a1d9db1740c8718a1/packages/contracts/src/orchestratorMcp.ts) and the tool definitions under [`apps/server/src/mcp/toolkits/`](https://github.com/pingdotgg/t3code/tree/3c34fac937ce7b12caf9429a1d9db1740c8718a1/apps/server/src/mcp/toolkits) (`thread`, `project`, `orchestrator`, `environment`). To diff releases: `git grep -hoE 'Tool.make\("[a-z0-9_]+"' vX.Y.Z -- 'apps/server/src/mcp/toolkits/*/tools.ts'`.
+- [Contracts](https://github.com/pingdotgg/t3code/blob/4a68c84103da3859d8b363a009216590b1b795ed/packages/contracts/src/orchestratorMcp.ts) and the tool definitions under [`apps/server/src/mcp/toolkits/`](https://github.com/pingdotgg/t3code/tree/4a68c84103da3859d8b363a009216590b1b795ed/apps/server/src/mcp/toolkits) (`thread`, `project`, `orchestrator`, `environment`). To diff releases: `git grep -hoE 'Tool.make\("[a-z0-9_]+"' vX.Y.Z -- 'apps/server/src/mcp/toolkits/*/tools.ts'`.
 
 ## Choose the operation
 
