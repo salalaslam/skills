@@ -5,7 +5,7 @@ description: Use when the user says "sol loop", or when another skill (such as f
 
 # Sol loop
 
-You own the change. Two reviewers from different model families, Codex `gpt-6.2-sol` and Claude Opus, review and score it; you fix what's real and push back on what isn't, and you repeat until a round passes or the budget runs out. A round passes when **both reviewers score the change 9/10 or more and neither reports a `[blocking]` finding**. It doesn't have to come back with no findings at all. Use it before opening a PR, or on an open PR before asking for human review.
+You own the change. Two independent Claude Opus 5.5 reviewers review and score it (Salal, 2026-12-17; the first was Codex `gpt-6.2-sol` before); you fix what's real and push back on what isn't, and you repeat until a round passes or the budget runs out. A round passes when **both reviewers score the change 9/10 or more and neither reports a `[blocking]` finding**. It doesn't have to come back with no findings at all. Use it before opening a PR, or on an open PR before asking for human review.
 
 The goal is the smallest change that does what was asked, made correct. Reviews make the change right, not bigger.
 
@@ -39,29 +39,22 @@ The prompt (`$S/roundK.prompt.md`) says:
 
 How to run it:
 
-- **In T3 Code:** two `delegate_task` calls started together, one with `target: {providerInstanceId: "codex", model: "gpt-6.2-sol", options: [{id: "reasoningEffort", value: "high"}]}` and one on Claude `opus`. Put the whole prompt in each task, since the children know nothing else. Wait for both with `task_status`.
-- **Elsewhere:** `codex exec` from the review checkout, following the `codex-delegation` skill:
+- **In T3 Code:** two `delegate_task` calls started together, both with `target: {providerInstanceId: "claudeAgent", model: "claude-opus-5-5", options: [{id: "effort", value: "high"}]}`. Put the whole prompt in each task, since the children know nothing else. Wait for both with `task_status`.
+- **Elsewhere:** two read-only Opus sessions from the review checkout, started at the same time, one writing `$S/roundK.a.md` and the other `$S/roundK.b.md`:
 
   ```sh
-  codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort=high \
-    -o "$S/roundK.md" - < "$S/roundK.prompt.md" > "$S/roundK.log" 2>&1
-  ```
-
-  and, at the same time, Opus read-only:
-
-  ```sh
-  claude -p --model opus --permission-mode default --strict-mcp-config --no-session-persistence \
+  claude -p --model claude-opus-5-5 --permission-mode default --strict-mcp-config --no-session-persistence \
     --tools Read Grep Glob Bash --allowedTools Read Grep Glob 'Bash(git diff:*)' 'Bash(git show:*)' 'Bash(git log:*)' \
-    < "$S/roundK.prompt.md" > "$S/roundK.opus.md" 2> "$S/roundK.opus.log"
+    < "$S/roundK.prompt.md" > "$S/roundK.a.md" 2> "$S/roundK.a.log"
   ```
 
-  If the read-only sandbox can't start on this machine, run Codex without it. In that case, compare `git status --porcelain` before and after, and revert anything a reviewer changed.
+  Compare `git status --porcelain` before and after each round, and revert anything a reviewer changed.
 
-Write both scores into the ledger after each round (`Round K: Sol 8, Opus 9, 1 blocking`). In byomeorg/hr, use the `fix-byome-issue` scripts instead, which run both reviewers and enforce the bar and the cap.
+Write both scores into the ledger after each round (`Round K: A 8, B 9, 1 blocking`). In byomeorg/hr, use the `fix-byome-issue` scripts instead, which run both reviewers and enforce the bar and the cap.
 
 A clean result only counts if the reviewer actually read the code. Check its log or transcript for the diff and file reads. A clean result after a few seconds with no reads doesn't count as a round.
 
-If a model is at capacity, wait two minutes and retry the same model. If Sol keeps failing, use `gpt-6.1-sol` high, then `gpt-5.6-sol`; if Opus keeps failing, use `sonnet`. Say so in the report. A round with only one reviewer's score doesn't count as passing.
+If a model is at capacity, wait two minutes and retry the same model. If Opus keeps failing, use `sonnet` for that reviewer. Say so in the report. A round with only one reviewer's score doesn't count as passing.
 
 ## 4. Handle findings
 
