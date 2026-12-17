@@ -1,9 +1,12 @@
 ---
 name: proof-video
-description: Make a short MP4 that replays an agent coding session with real command outputs, to show a team that a bug is or isn't fixed, how quickly something can be fixed, or how to work a problem through with an AI agent. Use when asked for a proof video, walkthrough video, demo of how the agent would fix it, or a video to post on a ticket or PR.
+description: Replay a coding session as a short MP4 with real command outputs. Use only when the user explicitly requests the proof-video skill by name.
+disable-model-invocation: true
 ---
 
 # Proof video
+
+Only run this workflow if the user explicitly asks to use `proof-video`. A general request for evidence, a demo, or a recording does not trigger it.
 
 A proof video is a scripted replay, not a screen recording. You do the real work first: reproduce the bug, run the old and new code, query the data. Then you replay those results in a window that looks like Claude Code Desktop, with typed prompts, tool calls and answers, and record it to a 1080p MP4.
 
