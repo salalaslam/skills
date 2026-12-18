@@ -7,20 +7,20 @@ description: Find, read, create, stop, resume, configure, fork, move, organize, 
 
 Use T3's app-owned MCP tools. Names can appear as `mcp__t3_code__...` or `mcp__t3-code__...`; Codex also registers `t3-code-direct` for tools it keeps out of Code Mode, such as the blocking `t3_thread_wait`. Use the direct tool when it is there. Tools are often deferred: load them through the harness's tool search, and try a tool once before calling it absent.
 
-Checked on 2026-12-08 against release `v0.1.15` (`4a68c84103da3859d8b363a009216590b1b795ed`) and running 0.1.15 servers. Servers lag upstream and machines can run different versions. The live tool schema is the source of truth for fields; `t3_environment_read` (with `environmentId` for another machine) returns `serverVersion`. Don't send a field the live schema lacks.
+Checked on 2026-12-18 against release `v0.1.16` (`64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`) and running 0.1.16 servers. Servers lag upstream and machines can run different versions. The live tool schema is the source of truth for fields; `t3_environment_read` (with `environmentId` for another machine) returns `serverVersion`. Don't send a field the live schema lacks.
 
-Version notes: 0.1.12 added structured output (`outputSchema`, `t3_submit_output`, `untilOutput`). 0.1.14 added `t3_thread_handoff` (move a thread to another machine) and per-environment MCP server tools. 0.1.15 changed no tools; thread moves now work in repos with Git submodules.
+Version notes: 0.1.12 added structured output (`outputSchema`, `t3_submit_output`, `untilOutput`). 0.1.14 added `t3_thread_handoff` (move a thread to another machine) and per-environment MCP server tools. 0.1.15 changed no tools; thread moves now work in repos with Git submodules. 0.1.16 added `t3_thread_group` (Labs), `t3_thread_force_stop` (outside agents only) and `notifyOnCompletion` on launch; marks provider-run subagents `readOnly`; refuses sends to a thread blocked on a question; moves Git LFS repos and subagent branches; and made linked environments a regular feature instead of a Labs beta.
 
 Sources for future updates:
 
 - [Outside agents](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md), [remote access and moving threads](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md), and [context handoffs](https://github.com/pingdotgg/t3code/blob/main/docs/user/portable-handoffs.md).
-- [Contracts](https://github.com/pingdotgg/t3code/blob/4a68c84103da3859d8b363a009216590b1b795ed/packages/contracts/src/orchestratorMcp.ts) and the tool definitions under [`apps/server/src/mcp/toolkits/`](https://github.com/pingdotgg/t3code/tree/4a68c84103da3859d8b363a009216590b1b795ed/apps/server/src/mcp/toolkits) (`thread`, `project`, `orchestrator`, `environment`). To diff releases: `git grep -hoE 'Tool.make\("[a-z0-9_]+"' vX.Y.Z -- 'apps/server/src/mcp/toolkits/*/tools.ts'`.
+- [Contracts](https://github.com/pingdotgg/t3code/blob/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff/packages/contracts/src/orchestratorMcp.ts) and the tool definitions under [`apps/server/src/mcp/toolkits/`](https://github.com/pingdotgg/t3code/tree/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff/apps/server/src/mcp/toolkits) (`thread`, `project`, `orchestrator`, `environment`). To diff releases: `git grep -hoE 'Tool.make\("[a-z0-9_]+"' vX.Y.Z -- 'apps/server/src/mcp/toolkits/*/tools.ts'`.
 
 ## Choose the operation
 
 - A new top-level thread: `t3_thread_launch`. Several in the caller's checkout: `create_threads`. Only when the user asks for new or separate threads.
 - A child task owned by this thread: follow the harness's delegation rules. With T3 delegation, call `orchestrator_capabilities` first, then `delegate_task`, and follow its returned `next`. Don't substitute top-level threads for subagents.
-- Existing thread work: read it, then configure, send, interrupt, transfer, or organize. Use `task_cancel` for a delegated task, not `t3_thread_interrupt` on its child thread.
+- Existing thread work: read it, then configure, send, interrupt, transfer, group or organize. Use `task_cancel` for a delegated task, not `t3_thread_interrupt` on its child thread.
 - This thread to another machine: `t3_thread_handoff` (section 7).
 
 Never edit T3's databases or provider session files to control a thread.
@@ -30,7 +30,7 @@ Never edit T3's databases or provider session files to control a thread.
 - `t3_environment_links` lists linked machines, their access level and whether they answer now. Pass the chosen `environmentId` to tools that accept it; thread and project IDs then belong to that machine. Pass the target `threadId` explicitly and don't reuse local project IDs remotely.
 - For a user-named machine that is unlinked or expired, call `t3_environment_link` with a `hint` from their words, or its known `environmentId`. Use `url` only when the user gave an address. It returns `pending` and shows a card; the outcome arrives as a message. End the turn if you need it. Don't poll, repeat the request, ask for a pairing code in chat, or guess an address.
 - A link has an access level (`read-only` up to `full-access`). Work you start there can't run above it.
-- Linked-environment tools are hidden while Settings → Labs → Linked environments is off. Say so if that blocks the request.
+- Linking is no longer a Labs setting from 0.1.16. Linked-environment tools are hidden only when a managed policy turns links off, or on a machine below 0.1.16 with Labs → Linked environments off. Say so if that blocks the request.
 - Forwarding is per tool. `create_threads`, `t3_thread_send_attachments` and the attachment tools have no `environmentId`.
 
 ## Find the thread first
@@ -41,7 +41,7 @@ Never edit T3's databases or provider session files to control a thread.
 - Resolve ambiguity before changing a thread. A unique match does not need another permission question.
 - Show a thread to the user with the `link` the tool returned, verbatim. Don't build links or write bare IDs or titles.
 
-`t3_thread_read` returns status, active and recent runs, provider and model, pending requests, organization flags, `blockedOnThreadWait` and `pendingBackgroundTasks`. `view: "messages"` (default) gives messages and plans; `view: "activity"` adds tool activity, errors and runtime requests. Keep `limit`, `runLimit` and `maxCharsPerItem` small at first.
+`t3_thread_read` returns status, active and recent runs, provider and model, pending requests, `pendingQuestionRequestIds` (live questions the turn waits on), organization flags, `group`, `blockedOnThreadWait` and `pendingBackgroundTasks`. List results also carry `group` and `waitingForInput`. `readOnly: true` marks a subagent its provider runs (a Claude `Agent` or Codex `spawn_agent` child): read it, but message its parent to change its work. `view: "messages"` (default) gives messages and plans; `view: "activity"` adds tool activity, errors and runtime requests. Keep `limit`, `runLimit` and `maxCharsPerItem` small at first.
 
 Paging: results are newest first. `beforePosition: earlierPosition` reads older items; `afterPosition: -1` starts from the beginning, then follow `nextPosition`. Save `nextPosition` before sending work so you can read only what comes after. For cut-off text, pass `itemId` and `textOffset: nextTextOffset`.
 
@@ -57,6 +57,8 @@ A completed run can still be waiting on children or background work. Reading a d
 - Omit `message` and `attachments` for an idle thread. Up to 8 uploaded `attachments` can go with the first message.
 - `projectId`, `modelSelection`, `runtimeMode` (`approval-required`, `auto-accept-edits`, `auto`, `full-access`) and `interactionMode` (`default`, `plan`) inherit from the caller when omitted. The new thread can't have broader modes than the caller.
 - `outputSchema` asks the first turn for a typed result (see "Get a typed result back").
+- `notifyOnCompletion: true` (0.1.16) wakes the caller once when the new thread's first run ends, best effort. Use it instead of waiting when you only need to act on the result later; end your turn after launching.
+- A thread started by another thread joins the starter's group when Labs → Thread groups is on (section 8).
 - If the reply is lost or errors, retry with the same `clientRequestId`; it returns the same thread. Then read or wait on the returned thread and run to confirm what started.
 - `delegatedFrom` and `workflowRun` are set by T3's own delegation and workflow machinery. Don't fill them in.
 - Several threads on the caller's checkout: `create_threads`, up to 20, each with `title`, optional `prompt`, modes, and a `target` with `providerInstanceId`, `model` and `options`. Project, branch and worktree inherit from the caller. Use `t3_thread_launch` for another project or machine, separate worktrees, or from outside T3.
@@ -68,6 +70,8 @@ A completed run can still be waiting on children or background work. Reading a d
    - The result `status` is `interrupt_requested`, `no_active_run`, or the run's terminal status if it had already ended.
 2. Confirm with `t3_thread_wait` on the returned `runId`, and report its actual terminal status. A turn that finished before the stop stays `completed` or `failed`. `no_active_run` means nothing was running, not that something was interrupted.
 3. To remove held queued messages: `t3_queue` `action: "list"`, then `action: "cancel"` with each `queuedRunId`.
+
+A run that ignores Stop: `t3_thread_force_stop` with `threadId` and that `runId` (0.1.16). It can kill the thread's agent process and refuses if a newer run has started. It is offered only to clients outside a thread (outside agents over `/mcp`), never to an agent inside a T3 thread. Use it only when the user asks to force stop. From inside a thread, report that the run ignored Stop and leave the force stop to the user.
 
 Related stops:
 
@@ -83,7 +87,7 @@ Stop only threads the user named or clearly asked you to stop.
 3. `t3_thread_configure` with `threadId` and `modelSelection` sets it:
 
    ```json
-   {"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}
+   {"instanceId":"codex","model":"gpt-6.3-astra","options":[{"id":"reasoningEffort","value":"high"}]}
    ```
 
    A shape example; take the instance ID, model and option values from capabilities.
@@ -120,9 +124,11 @@ A thread whose last run ended `interrupted`, `failed` or `completed` resumes whe
 | `steer` | Adds the message to the turn in progress |
 | `restart` | Interrupts the active turn and starts again with this message |
 
-The result's `delivery` says what happened: `started`, `queued`, `steered` or `restarted`.
+The result's `delivery` says what happened: `started`, `queued`, `steered` or `restarted`. With `steered`, `read` says whether the provider has read it yet; a steer is read between tool calls.
 
 - One stable `clientRequestId` per message, so retries don't send it twice.
+- A thread whose turn waits on a question refuses messages and nothing is sent (0.1.16). Answer it with `t3_pending_request` (`read`, then `respond`) only when the answer follows from the user's instructions; otherwise ask the user. Never guess.
+- A `readOnly` thread (a provider-run subagent) refuses messages. If it's your own subagent, use your provider's subagent tool; otherwise message its parent thread.
 - The receiver sees a user message sent by another agent. Make it self-contained: who it's from if that matters, what you need, what reply you expect.
 - The target can't run with broader modes than the caller.
 - When you need a result back, put your own thread link in the message and ask the receiver to return the result with `t3_thread_send` to that thread (for another machine, also your `environmentId` and `threadId`). Never write "post it here". Or ask for a typed result with `outputSchema` and wait for it yourself. Tell the user who you're waiting on. Send actionable requests and needed results, not acknowledgements or FYIs; every message starts a full turn.
@@ -146,7 +152,8 @@ For a result your code or next step will use (a verdict, a list, a score), ask f
 
 - Pass `environmentId` to suggest a machine (linked or not; the card can set up the link), `projectId` only for a specific project there, and the remaining work in `continuationPrompt`. Stop at a safe point, call it last, and end your turn. Don't ask about the move in chat; the card is the question.
 - It returns `state: "proposed"`. Nothing moves until the user accepts the card; a new message before then cancels it.
-- On the destination the thread runs in a new worktree of the same repository, and the source copy becomes read-only. Ignored files such as `.env` stay behind. Moves over 50 MB ask for a push first, Git LFS repos and folders that aren't Git repos with a commit can't move, and a destination branch with commits the source lacks refuses the move.
+- On the destination the thread runs in a new worktree of the same repository, and the source copy becomes read-only. Ignored files such as `.env` stay behind, and so do scheduled tasks that send to the thread (they turn off on their next run; recreate them there). Moves over 50 MB ask for a push first, and folders that aren't Git repos with a commit can't move. If the branch is already checked out there, the new worktree starts detached on the thread's commit; if it isn't checked out and has commits the source lacks, the move is refused.
+- From 0.1.16 on both machines, Git LFS repos move (files arrive as pointers; commit and push new LFS content first), and subagent work travels: unpushed subagent checkouts go as `t3code/moved/…` branches. Let subagents finish or stop them first; their threads stay behind.
 - Over a link below full access, the moved thread runs at most at the link's mode.
 - Another thread can't be moved with this tool. The user can use **Continue on another machine** in that thread's menu.
 - `t3_worktree_handoff` is different: it moves this thread into a new worktree on the same machine.
@@ -155,6 +162,7 @@ For a result your code or next step will use (a verdict, a list, a score), ask f
 
 - Rename: `t3_thread_update` `action: "rename"` with `title` (first line only), or `action: "regenerate_title"`.
 - Pin, snooze (`snoozedUntil`), settle, archive or mark unread: `t3_thread_organize`. Settling this thread applies at the end of the turn. A failed turn or a queued message keeps a thread active even after settling.
+- Group (0.1.16, beta): `t3_thread_group` with `action: "group"` and `group: {id, name}`, or `action: "ungroup"`; omit `threadId` for this thread. Threads sharing a group `id` form one group across projects and machines. Reuse a group `t3_thread_list` shows, or a new UUID with a short topic name. A thread already in another group needs `ungroup` first. To tidy loose threads, list with `allProjects: true` and group only threads without a group. The tool exists only on machines with Settings → Labs → Thread groups on; if it's missing, say so. Subagents, delegated tasks and workflow steps don't join groups.
 
 ## Wait and read the result
 
@@ -171,8 +179,8 @@ Outside agents (Claude Code or Codex in a terminal, ChatGPT, other OAuth MCP cli
 
 - `claude mcp add --transport http t3 https://<address>/mcp` then `claude mcp login t3`; for Codex `codex mcp add t3 --url …` then `codex mcp login t3` (`--no-browser` on headless hosts). The user approves the sign-in in T3; never ask for codes or tokens in chat. Sign-ins last 30 days.
 - Access is read-only or supervised up to full access. Choosing an agent's own mode, approval-skipping modes and workflow runs need full access.
-- With no calling thread, pass `projectId` or `scratch: true` to launch and `threadId` to thread tools (`allProjects: true` for `t3_thread_list`). Use `t3_thread_launch` with `t3_thread_wait` or `t3_thread_read`. Tools that act as the calling thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `t3_worktree_handoff`, `t3_thread_handoff`, `t3_submit_output`) are hidden or fail.
-- On the server machine itself, a shell script can skip OAuth with the `t3 thread` CLI (when `t3` is on PATH): `t3 thread start [flags] <project-id-or-path> "task"` prints the thread ID (`-` reads the task from stdin), then `t3 thread send <id> "msg" --wait`, `show <id>`, `list`. Start flags: `--worktree <base> --branch <name>`, `--title`/`--generate-title`, `--provider <id> --model <slug>`, `--option id=value`, `--output-schema <file>`, `--json`. `--wait` prints the reply, exits 1 if the run fails and 2 if it waits for an answer; with `--json` it includes `output`. `send` never interrupts: a busy thread gets the message as its next turn.
+- With no calling thread, pass `projectId` or `scratch: true` to launch and `threadId` to thread tools (`allProjects: true` for `t3_thread_list`). Use `t3_thread_launch` with `t3_thread_wait` or `t3_thread_read`. `t3_thread_force_stop` is available here and nowhere inside a thread. Tools that act as the calling thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `t3_worktree_handoff`, `t3_thread_handoff`, `t3_submit_output`) are hidden or fail.
+- On the server machine itself, a shell script can skip OAuth with the `t3 thread` CLI (when `t3` is on PATH): `t3 thread start [flags] <project-id-or-path> "task"` prints the thread ID (`-` reads the task from stdin), then `t3 thread send <id> "msg" --wait`, `show <id>`, `list`. Start flags: `--worktree <base> --branch <name>`, `--title`/`--generate-title`, `--provider <id> --model <slug>`, `--option id=value`, `--output-schema <file>`, `--json`. `--wait` prints the reply, exits 1 if the run fails and 2 if it waits for an answer; with `--json` it includes `output`. `send` never interrupts: a busy thread gets the message as its next turn, and a thread waiting on a question (`needs input` in `list`) takes the message as the answer. `t3 thread configure <id>` prints the provider and model; with `--provider`, `--model` and `--option` it sets them for the next turn (a running turn blocks a provider change).
 
 ## Rules
 
