@@ -30,9 +30,9 @@ Save the thread ID the SDK returns so your application can resume the thread lat
 
 ## Select the model
 
-Default to `gpt-6.2-sol` at `high` effort unless the user or task instructions specify otherwise. On the CLI, pass `-m gpt-6.2-sol -c model_reasoning_effort=high`. Codex 0.177 marks `-c` as deprecated, but single runs still need it to set effort, including `--remote` runs. For a standing default, set `model_reasoning_effort` in `config.toml` or a profile.
+Default to `gpt-6.3-astra` at `high` effort unless the user or task instructions specify otherwise. On the CLI, pass `-m gpt-6.3-astra -c model_reasoning_effort=high`. Codex 0.177 marks `-c` as deprecated, but single runs still need it to set effort, including `--remote` runs. For a standing default, set `model_reasoning_effort` in `config.toml` or a profile.
 
-If `gpt-6.2-sol` is unavailable, wait and retry. Next, fall back to `gpt-6.1-sol`, then `gpt-5.6-sol`. Use only models in the current catalog, and tell the user about the switch. Use an astra model, including `gpt-6.3-astra`, only when the user names it. If the user's explicit choice is unavailable or T3 can't run the requested settings, report the blocker. If Codex still fails, ask before doing the work yourself or switching providers.
+If `gpt-6.3-astra` is unavailable, wait and retry the same model. If the requested model or settings are still unavailable, report the blocker. Ask before switching models, switching providers or doing the work yourself.
 
 Two efforts change run behavior, not only thinking time. `ultra` lets Codex delegate parts of the task automatically. `persistent` (only on `gpt-6.3-astra`) keeps Codex working on long-running tasks. Both run longer and spend more quota. Use them only when asked.
 
@@ -70,7 +70,7 @@ Set `repo` to the checkout path and pick fresh output paths for each run. Pass t
 
 ```sh
 codex exec -C "$repo" --sandbox workspace-write --json \
-  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -m gpt-6.3-astra -c model_reasoning_effort=high \
   -o "$final_file" - > "$events_file" 2> "$stderr_file" <<'PROMPT'
 Update the requested module and run its existing checks. Report the diff and test results.
 PROMPT
@@ -86,7 +86,7 @@ Keep the process or tool-session handle until the run exits. If a tool returns a
 
 ```sh
 codex exec -C "$repo" --sandbox read-only review --base main --json \
-  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -m gpt-6.3-astra -c model_reasoning_effort=high \
   -o "$final_file" > "$events_file" 2> "$stderr_file"
 ```
 
@@ -96,7 +96,7 @@ Resume with the saved ID or thread name, using the original provider and checkou
 
 ```sh
 codex exec -C "$repo" --sandbox read-only resume --json \
-  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -m gpt-6.3-astra -c model_reasoning_effort=high \
   -o "$final_file" "$thread_id" - > "$events_file" 2> "$stderr_file" <<'PROMPT'
 Summarize the checks from the previous turn and identify any gaps.
 PROMPT

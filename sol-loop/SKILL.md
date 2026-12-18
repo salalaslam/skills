@@ -5,7 +5,7 @@ description: Use when the user says "sol loop", or when another skill (such as f
 
 # Sol loop
 
-You own the change. Two independent Claude Opus 5.5 reviewers review and score it (Salal, 2026-12-17; the first was Codex `gpt-6.2-sol` before); you fix what's real and push back on what isn't, and you repeat until a round passes or the budget runs out. A round passes when **both reviewers score the change 9/10 or more and neither reports a `[blocking]` finding**. It doesn't have to come back with no findings at all. Use it before opening a PR, or on an open PR before asking for human review.
+You own the change. Two independent Codex `gpt-6.3-astra` reviewers score it at high effort; you fix what's real and push back on what isn't, and you repeat until a round passes or the budget runs out. A round passes when **both reviewers score the change 9/10 or more and neither reports a `[blocking]` finding**. It doesn't have to come back with no findings at all. Use it before opening a PR, or on an open PR before asking for human review.
 
 The goal is the smallest change that does what was asked, made correct. Reviews make the change right, not bigger.
 
@@ -39,13 +39,12 @@ The prompt (`$S/roundK.prompt.md`) says:
 
 How to run it:
 
-- **In T3 Code:** two `delegate_task` calls started together, both with `target: {providerInstanceId: "claudeAgent", model: "claude-opus-5-5", options: [{id: "effort", value: "high"}]}`. Put the whole prompt in each task, since the children know nothing else. Wait for both with `task_status`.
-- **Elsewhere:** two read-only Opus sessions from the review checkout, started at the same time, one writing `$S/roundK.a.md` and the other `$S/roundK.b.md`:
+- **In T3 Code:** two `delegate_task` calls started together, both with `target: {providerInstanceId: "codex", model: "gpt-6.3-astra", options: [{id: "reasoningEffort", value: "high"}]}`. Put the whole prompt in each task, since the children know nothing else. Follow each task’s `next` instruction.
+- **Elsewhere:** two read-only Astra sessions from the review checkout, started at the same time, one writing `$S/roundK.a.md` and the other `$S/roundK.b.md`:
 
   ```sh
-  claude -p --model claude-opus-5-5 --permission-mode default --strict-mcp-config --no-session-persistence \
-    --tools Read Grep Glob Bash --allowedTools Read Grep Glob 'Bash(git diff:*)' 'Bash(git show:*)' 'Bash(git log:*)' \
-    < "$S/roundK.prompt.md" > "$S/roundK.a.md" 2> "$S/roundK.a.log"
+  codex exec --model gpt-6.3-astra -c model_reasoning_effort=high --sandbox read-only --ephemeral \
+    -o "$S/roundK.a.md" - < "$S/roundK.prompt.md" > "$S/roundK.a.log" 2>&1
   ```
 
   Compare `git status --porcelain` before and after each round, and revert anything a reviewer changed.
@@ -54,7 +53,7 @@ Write both scores into the ledger after each round (`Round K: A 8, B 9, 1 blocki
 
 A clean result only counts if the reviewer actually read the code. Check its log or transcript for the diff and file reads. A clean result after a few seconds with no reads doesn't count as a round.
 
-If a model is at capacity, wait two minutes and retry the same model. If Opus keeps failing, use `sonnet` for that reviewer. Say so in the report. A round with only one reviewer's score doesn't count as passing.
+If a model is at capacity, wait two minutes and retry the same model. If Astra keeps failing, report the blocker rather than switching models. A round with only one reviewer's score doesn't count as passing.
 
 ## 4. Handle findings
 
